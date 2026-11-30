@@ -52,11 +52,14 @@ class ProviderOwnershipTests(unittest.TestCase):
 
     def test_plugin_prevents_all_legacy_activation(self):
         legacy = Mock()
-        with patch.object(provider, "plugin_owns_slimquant", return_value=True), patch.dict(
+        with patch.object(provider, "plugin_owns_slimquant", return_value=True), patch.object(
+            provider, "install_provider_guard"
+        ) as install_guard, patch.dict(
             sys.modules, {"hcu_adapter": SimpleNamespace(slimquant=legacy)}
         ):
             self.assertFalse(provider.activate_legacy_slimquant())
         legacy.activate.assert_not_called()
+        install_guard.assert_called_once_with()
 
     def test_adapter_only_retains_legacy_activation(self):
         legacy = Mock()

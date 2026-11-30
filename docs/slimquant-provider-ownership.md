@@ -15,3 +15,16 @@ CPU 回归不代表目标分支组合的模型精度、性能或 GPU 验收通�
 
 2026-11-27：基于 `7ea3a711` 的候选通过 provider 4 项与目标已有 DeepEP
 dispatch 3 项 CPU 回归，L0 通过（31 项警告）；未改运行服务。
+
+## 2026-11-30 review 修复
+
+入口发现只用于决定启动时的 provider 候选，不等于已成功接管。
+自动避让 legacy 时同步安装 ModelConfig 量化检查 guard：检查 SlimQuant 模型前后，
+要求 plugin 完整注册已结束，且实际量化注册表中的 provider 属于 plugin。
+plugin 导入失败、注册异常或缺少 provider 时明确报错，不静默恢复 legacy。
+其他量化模型不受该检查限制；adapter-only 路径保持原激活步骤。
+
+此协议需与带 `_slimquant_provider_ready` 就绪标志及旧格式转换支持的 plugin
+修复配套使用。guard 安装失败直接抛出，避免仅记录警告后继续启动。
+CPU 回归使用固定官方源码的插件加载入口复现导入失败和注册失败，验证
+SlimQuant 检查停止、成功接管放行及其他模型回退；未启动或修改 GPU 服务。

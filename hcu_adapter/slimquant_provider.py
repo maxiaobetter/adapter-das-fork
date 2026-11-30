@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+import sys
+from functools import wraps
 from importlib.metadata import entry_points
 
 
@@ -26,8 +28,50 @@ def plugin_owns_slimquant():
 
 def activate_legacy_slimquant():
     if plugin_owns_slimquant():
+        install_provider_guard()
         return False
     from hcu_adapter import slimquant
 
     slimquant.activate()
     return True
+
+
+def install_provider_guard():
+    from sglang.srt.configs.model_config import ModelConfig
+
+    original = ModelConfig._verify_quantization
+    if getattr(original, "_hcu_slimquant_provider_guard", False):
+        return
+
+    def check_ready(model_config):
+        hf_config = getattr(model_config, "hf_config", None)
+        raw = getattr(hf_config, "quantization_config", None) or {}
+        if hasattr(raw, "to_dict"):
+            raw = raw.to_dict()
+        selected = getattr(model_config, "quantization", None)
+        checkpoint_method = raw.get("quant_method", raw.get("format"))
+        if selected == "slimquant_w4a8" or checkpoint_method == "slimquant_w4a8":
+            plugin = sys.modules.get("hcu_sglang")
+            quantization = sys.modules.get("sglang.srt.layers.quantization")
+            methods = getattr(quantization, "QUANTIZATION_METHODS", {})
+            provider = methods.get("slimquant_w4a8")
+            ready = getattr(plugin, "_slimquant_provider_ready", False)
+            owned = getattr(provider, "__module__", "").startswith(
+                "hcu_sglang.layers.quantization."
+            )
+            if not ready or not owned:
+                raise RuntimeError(
+                    "HCU SlimQuant plugin provider is not ready; legacy adapter "
+                    "activation was deferred. Check plugin load/registration errors "
+                    "and install the matching adapter/plugin revisions."
+                )
+
+    @wraps(original)
+    def verify(model_config, *args, **kwargs):
+        check_ready(model_config)
+        result = original(model_config, *args, **kwargs)
+        check_ready(model_config)
+        return result
+
+    verify._hcu_slimquant_provider_guard = True
+    ModelConfig._verify_quantization = verify
