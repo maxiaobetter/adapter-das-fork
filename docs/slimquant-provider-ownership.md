@@ -28,3 +28,7 @@ plugin 导入失败、注册异常或缺少 provider 时明确报错，不静默
 修复配套使用。guard 安装失败直接抛出，避免仅记录警告后继续启动。
 CPU 回归使用固定官方源码的插件加载入口复现导入失败和注册失败，验证
 SlimQuant 检查停止、成功接管放行及其他模型回退；未启动或修改 GPU 服务。
+
+就绪检查优先读取 SGLang ModelConfig 已规范化的 checkpoint 量化配置，
+量化方法名按官方校验规则忽略大小写。原生 HIP 下由配套 plugin 在官方量化
+校验中处理从 checkpoint 自动推断的 SlimQuant，无需额外指定量化参数。

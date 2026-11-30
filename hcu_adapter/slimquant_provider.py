@@ -44,13 +44,18 @@ def install_provider_guard():
         return
 
     def check_ready(model_config):
-        hf_config = getattr(model_config, "hf_config", None)
-        raw = getattr(hf_config, "quantization_config", None) or {}
+        raw = getattr(model_config, "hf_quant_config", None)
+        if raw is None:
+            hf_config = getattr(model_config, "hf_config", None)
+            raw = getattr(hf_config, "quantization_config", None) or {}
         if hasattr(raw, "to_dict"):
             raw = raw.to_dict()
         selected = getattr(model_config, "quantization", None)
-        checkpoint_method = raw.get("quant_method", raw.get("format"))
-        if selected == "slimquant_w4a8" or checkpoint_method == "slimquant_w4a8":
+        checkpoint_method = raw.get("quant_method") or raw.get("format")
+        if any(
+            isinstance(name, str) and name.lower() == "slimquant_w4a8"
+            for name in (selected, checkpoint_method)
+        ):
             plugin = sys.modules.get("hcu_sglang")
             quantization = sys.modules.get("sglang.srt.layers.quantization")
             methods = getattr(quantization, "QUANTIZATION_METHODS", {})
