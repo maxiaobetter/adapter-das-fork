@@ -1400,11 +1400,20 @@ def install() -> None:
         _sq_on = _he.enabled("HCU_SLIMQUANT") if _he else \
             os.environ.get("HCU_SLIMQUANT", "1") != "0"
         if _sq_on:
-            try:
-                from hcu_adapter import slimquant as _slimquant
+            from hcu_adapter.slimquant_provider import (
+                activate_legacy_slimquant,
+                plugin_owns_slimquant,
+            )
 
-                _slimquant.activate()
+            _sq_plugin_expected = plugin_owns_slimquant()
+            try:
+                if not activate_legacy_slimquant():
+                    logging.getLogger("hcu.adapter").info(
+                        "HCU SlimQuant provider: enabled hcu plugin; legacy adapter provider skipped"
+                    )
             except Exception:
+                if _sq_plugin_expected:
+                    raise
                 logging.getLogger("hcu.adapter").warning(
                     "HCU adapter: slimquant bridge not installed", exc_info=True
                 )
